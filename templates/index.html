@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis de Resonancia Magnética Cerebral - Python</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            padding: 32px 20px;
+        }
+        .container {
+            max-width: 980px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+            padding: 36px;
+        }
+        .badge-top {
+            display: inline-block;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        h1 { font-size: 26px; color: #0f172a; margin-bottom: 6px; }
+        .subtitle { font-size: 14px; color: #64748b; margin-bottom: 24px; }
+        .upload-box {
+            border: 2px dashed #cbd5e1;
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .upload-box input[type="file"] { font-size: 15px; color: #334155; }
+        .btn-primary {
+            width: 100%;
+            background: #0284c7;
+            color: #ffffff;
+            border: none;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-primary:hover { background: #0369a1; }
+        .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+
+        /* Sección de Resultados */
+        #panel-resultado { display: none; margin-top: 32px; border-top: 1px solid #e2e8f0; padding-top: 28px; }
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .result-header h2 { font-size: 22px; color: #0f172a; }
+        .status-pill {
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .status-normal { background: #dcfce7; color: #166534; }
+        .status-alerta { background: #fee2e2; color: #991b1b; }
+
+        .obs-card {
+            background: #f8fafc;
+            border-left: 4px solid #0284c7;
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 24px;
+        }
+        .obs-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+        .obs-text { font-size: 15px; color: #1e293b; line-height: 1.6; }
+
+        .images-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .img-card {
+            background: #0f172a;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+        }
+        .img-card-header {
+            background: #1e293b;
+            color: #f8fafc;
+            padding: 12px 16px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .img-card img {
+            width: 100%;
+            max-height: 420px;
+            object-fit: contain;
+            display: block;
+            background: #000000;
+        }
+        .legend-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 18px;
+            font-size: 14px;
+            color: #334155;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .legend-item { display: flex; align-items: center; gap: 10px; }
+        .dot-red { width: 12px; height: 12px; border-radius: 50%; background: #ef4444; display: inline-block; }
+        .dot-cyan { width: 12px; height: 12px; border-radius: 50%; background: #06b6d4; display: inline-block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <span class="badge-top">Neuroimagen · Python + Flask (Cloud)</span>
+    <h1>Detección de Masas Cerebrales (Corte Axial)</h1>
+    <p class="subtitle">Sube una resonancia magnética cerebral en corte axial para segmentar el parénquima, medir simetría hemisférica y señalar posibles lesiones ocupantes de espacio.</p>
+
+    <form id="form-rm">
+        <div class="upload-box">
+            <input type="file" id="imagenInput" name="imagen_resonancia" accept="image/*" required>
+        </div>
+        <button type="submit" id="btnAnalizar" class="btn-primary">Analizar Resonancia Cerebral</button>
+    </form>
+
+    <div id="panel-resultado">
+        <div class="result-header">
+            <h2>Resultado de Resonancia Cerebral</h2>
+            <span id="badgeEstado" class="status-pill"></span>
+        </div>
+
+        <div class="obs-card">
+            <div class="obs-title">Observación Técnica (Python)</div>
+            <p id="textoDetalle" class="obs-text"></p>
+        </div>
+
+        <div class="images-grid">
+            <div class="img-card">
+                <div class="img-card-header">Resonancia Original</div>
+                <img id="imgOriginal" src="" alt="Resonancia Original">
+            </div>
+            <div class="img-card">
+                <div class="img-card-header">Segmentación y Detección de Masas</div>
+                <img id="imgProcesada" src="" alt="Resonancia Segmentada">
+            </div>
+        </div>
+
+        <div class="legend-box">
+            <div class="legend-item">
+                <span class="dot-red"></span>
+                <span><strong>Área / Recuadro Rojo:</strong> Posible masa tumoral o lesión focal asimétrica</span>
+            </div>
+            <div class="legend-item">
+                <span class="dot-cyan"></span>
+                <span><strong>Contorno Cian:</strong> Límite del parénquima cerebral evaluado (excluyendo cráneo)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById("form-rm").addEventListener("submit", async function(e) {
+        e.preventDefault();
+        const input = document.getElementById("imagenInput");
+        if (!input.files || !input.files[0]) return;
+
+        const btn = document.getElementById("btnAnalizar");
+        btn.disabled = true;
+        btn.textContent = "Procesando imagen en Python...";
+
+        const formData = new FormData();
+        formData.append("imagen_resonancia", input.files[0]);
+
+        try {
+            const resp = await fetch("/analizar", {
+                method: "POST",
+                body: formData
+            });
+            const data = await resp.json();
+
+            if (!resp.ok || data.error) {
+                alert(data.error || "Error al analizar la imagen.");
+                return;
+            }
+
+            const badge = document.getElementById("badgeEstado");
+            badge.textContent = data.estado;
+            badge.className = "status-pill " + (data.es_normal ? "status-normal" : "status-alerta");
+
+            document.getElementById("textoDetalle").textContent = data.detalle;
+            document.getElementById("imgOriginal").src = data.url_original + "?t=" + Date.now();
+            document.getElementById("imgProcesada").src = data.url_procesada + "?t=" + Date.now();
+
+            document.getElementById("panel-resultado").style.display = "block";
+        } catch (err) {
+            alert("No se pudo conectar con el servidor de análisis en la nube.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Analizar Resonancia Cerebral";
+        }
+    });
+</script>
+
+</body>
+</html>
